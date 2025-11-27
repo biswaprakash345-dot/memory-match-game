@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Match Game</title>
+    <!-- Load Tailwind CSS for utility classes -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap');
+
+        /* Custom CSS for Game Aesthetics */
+        :root {
+            --primary-color: #6d28d9; /* Violet-700 */
+            --secondary-color: #a78bfa; /* Violet-400 */
+            --bg-color: #f3f4f6;
+            --card-back-color: #a78bfa;
+            --card-hover-color: #c4b5fd;
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        /* Game Board Container */
+        .game-container {
+            width: 100%;
+            max-width: 400px; /* Max width for mobile-first feel */
+            background: white;
+            padding: 24px;
+            border-radius: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        /* Grid Layout */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* 4 columns for 16 cards */
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        /* Card Styling - 3D Flip Effect (same as before) */
+        .card {
+            background-color: transparent;
+            height: 80px;
+            perspective: 1000px;
+            border-radius: 12px;
+            cursor: pointer;
+            touch-action: manipulation;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            border-radius: 12px;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 12px;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .card-back {
+            background-color: var(--card-back-color);
+            color: white;
+            user-select: none;
+            transition: background-color 0.2s;
+        }
+
+        .card:not(.matched):not(.flipped):hover .card-back {
+            background-color: var(--card-hover-color);
+        }
+
+        .card-front {
+            background-color: #ffffff;
+            color: var(--primary-color);
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            pointer-events: none;
+            opacity: 0.8;
+            box-shadow: 0 0 0 3px rgba(109, 40, 249, 0.5) inset;
+        }
+
+        .card.disabled {
+            pointer-events: none;
+        }
+
+        /* Info Panel */
+        #info-panel {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding: 8px 12px;
+            background-color: #e5e7eb;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #4b5563;
+        }
+        #info-panel div span {
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        /* Button Styling */
+        .restart-button {
+            margin-top: 20px;
+            padding: 12px 24px;
+            background-image: linear-gradient(to right, #8b5cf6, #6d28d9);
+            color: white;
+            border: none;
+            border-radius: 9999px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(109, 40, 249, 0.4);
+            font-size: 16px;
+        }
+
+        .restart-button:hover {
+            box-shadow: 0 6px 20px rgba(109, 40, 249, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .restart-button:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 10px rgba(109, 40, 249, 0.4);
+        }
+
+        /* Message Box */
+        #message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+            max-width: 80%;
+            text-align: center;
+        }
+
+        #message-box h2 {
+            font-size: 24px;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        #message-box p {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #374151;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        /* Leaderboard Styling */
+        #leaderboard-container {
+            width: 100%;
+            max-width: 400px;
+            margin-top: 20px;
+            background-color: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        #leaderboard-container h2 {
+            font-size: 20px;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            text-align: center;
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 5px;
+        }
+
+        #leaderboard-list div {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #e5e7eb;
+        }
+
+        #leaderboard-list div:last-child {
+            border-bottom: none;
+        }
+
+        .rank {
+            font-weight: bold;
+            width: 10%;
+            color: var(--primary-color);
+        }
+
+        .score-user {
+            width: 65%;
+            text-align: left;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            color: #4b5563;
+        }
+        
+        .score-moves {
+            font-weight: bold;
+            width: 25%;
+            text-align: right;
+            color: #10b981; /* Green for good scores */
+        }
+
+        .score-self {
+            background-color: rgba(109, 40, 249, 0.1);
+            border-radius: 5px;
+            padding: 4px 8px;
+            margin: -4px 0;
+        }
+
+        /* Responsive adjustments */
+        @media (min-width: 640px) {
+            .game-container {
+                max-width: 500px;
+            }
+            #leaderboard-container {
+                max-width: 500px;
+            }
+            .card {
+                height: 100px;
+            }
+            .card-front, .card-back {
+                font-size: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- User ID Display (MANDATORY for multi-user apps) -->
+    <p class="text-xs text-gray-500 mb-2">
+        <span class="font-bold text-violet-700">Your User ID:</span> <span id="user-id-display">Loading...</span>
+    </p>
+
+    <div class="game-container">
+        <h1 class="text-3xl font-extrabold text-violet-700 mb-2">
+            Memory Match 🧠
+        </h1>
+        <p class="text-gray-500 text-sm">Find all the matching pairs!</p>
+
+        <!-- Game Information Panel -->
+        <div id="info-panel">
+            <div>Moves: <span id="moves-count">0</span></div>
+            <div>Time: <span id="timer">00:00</span></div>
+        </div>
+
+        <!-- Game Board -->
+        <div id="game-board">
+            <!-- Cards will be generated here by JavaScript -->
+        </div>
+
+        <!-- Control Button -->
+        <button id="restart-button" class="restart-button">
+            Restart Game
+        </button>
+    </div>
+
+    <!-- Leaderboard Container -->
+    <div id="leaderboard-container">
+        <h2>Global Leaderboard (Fewest Moves)</h2>
+        <div id="leaderboard-list" class="text-sm">
+            <p class="text-center text-gray-500">Loading scores...</p>
+        </div>
+    </div>
+
+    <!-- Message Box for Win/Restart Confirmation -->
+    <div id="message-box">
+        <h2 id="msg-title"></h2>
+        <p id="msg-text"></p>
+        <div id="highscore-status" class="mt-4 text-violet-700 font-bold text-base"></div>
+        <button id="msg-restart-button" class="restart-button px-6 py-2 text-sm">Play Again</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Enable Firebase Debug Logging
+        setLogLevel('Debug');
+
+        // --- Firebase Setup ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db, auth, userId;
+        let isAuthReady = false;
+        
+        // Public collection path for the leaderboard
+        const highScoresCollectionPath = () => `/artifacts/${appId}/public/data/memory_scores`;
+        
+        // --- Game Setup Variables ---
+        const cardEmojis = ['🍎', '🍌', '🥝', '🍇', '🍓', '🍍', '🍉', '🍊']; // 8 pairs = 16 cards
+        let cards = [];
+        let firstCard = null;
+        let secondCard = null;
+        let lockBoard = false;
+        let matchesFound = 0;
+        let moves = 0;
+        let timer = 0;
+        let timerInterval;
+        const totalPairs = cardEmojis.length;
+        let myBestMoves = Infinity; // Track user's best score (lowest moves) locally
+
+        // --- DOM Elements ---
+        const gameBoard = document.getElementById('game-board');
+        const movesCount = document.getElementById('moves-count');
+        const timerDisplay = document.getElementById('timer');
+        const restartButton = document.getElementById('restart-button');
+        const messageBox = document.getElementById('message-box');
+        const msgRestartButton = document.getElementById('msg-restart-button');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const highscoreStatus = document.getElementById('highscore-status');
+
+        // --- Utility Functions ---
+
+        /**
+         * Converts the user ID to a friendly name for the leaderboard.
+         * @param {string} uid - The Firebase user ID.
+         * @returns {string} - A shortened, readable user name.
+         */
+        function getUsername(uid) {
+            return `Player-${uid.substring(0, 8)}`;
+        }
+
+        /**
+         * Shuffles an array in place using the Fisher-Yates algorithm.
+         */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        /**
+         * Starts the game timer.
+         */
+        function startTimer() {
+            timer = 0;
+            timerDisplay.textContent = '00:00';
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timer++;
+                const minutes = String(Math.floor(timer / 60)).padStart(2, '0');
+                const seconds = String(timer % 60).padStart(2, '0');
+                timerDisplay.textContent = `${minutes}:${seconds}`;
+            }, 1000);
+        }
+
+        /**
+         * Stops the game timer.
+         */
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        /**
+         * Updates the moves counter in the UI.
+         */
+        function updateMoves() {
+            movesCount.textContent = moves;
+        }
+
+        /**
+         * Resets the game state and board.
+         */
+        function resetGame() {
+            stopTimer();
+            moves = 0;
+            matchesFound = 0;
+            updateMoves();
+            gameBoard.innerHTML = '';
+            messageBox.style.display = 'none';
+            highscoreStatus.textContent = ''; // Clear status
+            initializeCards();
+            startTimer();
+        }
+
+        /**
+         * Creates the card elements and populates the board.
+         */
+        function initializeCards() {
+            cards = [...cardEmojis, ...cardEmojis];
+            shuffleArray(cards);
+            gameBoard.style.gridTemplateColumns = `repeat(4, 1fr)`;
+
+            cards.forEach((emoji, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.classList.add('card');
+                cardElement.dataset.emoji = emoji;
+                cardElement.dataset.index = index;
+
+                cardElement.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">${emoji}</div>
+                        <div class="card-back">?</div>
+                    </div>
+                `;
+
+                cardElement.addEventListener('click', handleCardClick);
+                gameBoard.appendChild(cardElement);
+            });
+        }
+
+        /**
+         * Handles the logic when a card is clicked/tapped.
+         */
+        function handleCardClick(event) {
+            if (lockBoard) return;
+            const clickedCard = event.currentTarget;
+            if (clickedCard.classList.contains('flipped') || clickedCard === firstCard) return;
+
+            clickedCard.classList.add('flipped');
+
+            if (!firstCard) {
+                firstCard = clickedCard;
+            } else {
+                secondCard = clickedCard;
+                moves++;
+                updateMoves();
+                checkForMatch();
+            }
+        }
+
+        /**
+         * Compares the two flipped cards.
+         */
+        function checkForMatch() {
+            const isMatch = firstCard.dataset.emoji === secondCard.dataset.emoji;
+
+            if (isMatch) {
+                disableCards();
+                matchesFound++;
+                if (matchesFound === totalPairs) {
+                    setTimeout(showWinMessage, 500);
+                }
+            } else {
+                unflipCards();
+            }
+        }
+
+        /**
+         * Disables matched cards (keeps them flipped).
+         */
+        function disableCards() {
+            firstCard.classList.add('matched');
+            secondCard.classList.add('matched');
+
+            firstCard.removeEventListener('click', handleCardClick);
+            secondCard.removeEventListener('click', handleCardClick);
+
+            resetSelection();
+        }
+
+        /**
+         * Flips back non-matching cards after a delay.
+         */
+        function unflipCards() {
+            lockBoard = true;
+            setTimeout(() => {
+                firstCard.classList.remove('flipped');
+                secondCard.classList.remove('flipped');
+                resetSelection();
+            }, 1000); // Wait 1 second before flipping back
+        }
+
+        /**
+         * Resets the firstCard, secondCard, and lockBoard state.
+         */
+        function resetSelection() {
+            [firstCard, secondCard, lockBoard] = [null, null, false];
+        }
+
+        /**
+         * Displays the game completion message and saves score.
+         */
+        function showWinMessage() {
+            stopTimer();
+            const timeTaken = timerDisplay.textContent;
+            const finalMoves = moves;
+
+            document.getElementById('msg-title').textContent = '🥳 You Win!';
+            document.getElementById('msg-text').innerHTML = `
+                You finished in <span class="font-bold text-violet-700">${finalMoves} moves</span>
+                over <span class="font-bold text-violet-700">${timeTaken}</span>.
+            `;
+            messageBox.style.display = 'block';
+            
+            // Save the score if Auth is ready
+            if (isAuthReady && userId) {
+                saveHighScore(finalMoves);
+            } else {
+                highscoreStatus.textContent = 'Please wait for authentication to save score.';
+            }
+        }
+        
+        /**
+         * Saves the new high score to Firestore if it's better than the current best.
+         * Note: Lower moves count is better.
+         * @param {number} newMoves - The final move count.
+         */
+        async function saveHighScore(newMoves) {
+            if (!db || !userId) return;
+
+            highscoreStatus.textContent = 'Checking high score...';
+            
+            // Only save if the score is better (lower moves) than the user's current best time
+            if (newMoves < myBestMoves) {
+                try {
+                    const docRef = doc(db, highScoresCollectionPath(), userId);
+                    
+                    await setDoc(docRef, {
+                        userId: userId,
+                        username: getUsername(userId),
+                        moves: newMoves,
+                        timestamp: Date.now()
+                    }, { merge: true });
+
+                    myBestMoves = newMoves;
+                    highscoreStatus.textContent = `✨ New Personal Best: ${newMoves} moves! Your score has been submitted to the leaderboard.`;
+                } catch (error) {
+                    console.error("Error saving high score:", error);
+                    highscoreStatus.textContent = 'Error saving high score.';
+                }
+            } else {
+                highscoreStatus.textContent = `Good game! (Best moves: ${myBestMoves})`;
+            }
+        }
+
+        /**
+         * Subscribes to the leaderboard for real-time updates.
+         */
+        function setupLeaderboardListener() {
+            if (!db || !isAuthReady) return;
+
+            const scoresRef = collection(db, highScoresCollectionPath());
+
+            // Get all scores, sorted by moves ascending (lower moves is better)
+            const q = scoresRef;
+            
+            onSnapshot(q, (snapshot) => {
+                let scores = [];
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    scores.push(data);
+                    
+                    // Update user's local best moves
+                    if (data.userId === userId) {
+                        myBestMoves = data.moves;
+                    }
+                });
+                
+                // Sort in memory by moves ascending (lower is better)
+                scores.sort((a, b) => a.moves - b.moves);
+                
+                renderLeaderboard(scores.slice(0, 10)); // Show top 10
+            }, (error) => {
+                console.error("Error fetching leaderboard:", error);
+                leaderboardList.innerHTML = `<p class="text-center text-red-400">Error loading leaderboard.</p>`;
+            });
+        }
+
+        /**
+         * Renders the fetched scores to the leaderboard UI.
+         */
+        function renderLeaderboard(scores) {
+            if (scores.length === 0) {
+                leaderboardList.innerHTML = `<p class="text-center text-gray-500">No scores yet. Be the first to match!</p>`;
+                return;
+            }
+
+            let html = '';
+            scores.forEach((score, index) => {
+                const isUser = score.userId === userId;
+                const rowClass = isUser ? 'score-self' : '';
+                const rank = index + 1;
+                
+                html += `
+                    <div class="${rowClass}">
+                        <span class="rank">${rank}.</span>
+                        <span class="score-user">${score.username} ${isUser ? '(YOU)' : ''}</span>
+                        <span class="score-moves">${score.moves} Moves</span>
+                    </div>
+                `;
+            });
+
+            leaderboardList.innerHTML = html;
+        }
+
+        /**
+         * Initializes Firebase and handles authentication state.
+         */
+        async function initializeFirebase() {
+            try {
+                const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+                // Handle authentication
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplay.textContent = user.uid;
+                        isAuthReady = true;
+                        setupLeaderboardListener(); // Start listening once authenticated
+                    } else {
+                        console.warn("User signed out or authentication failed.");
+                        userId = null;
+                        userIdDisplay.textContent = 'N/A';
+                    }
+                });
+
+            } catch (error) {
+                console.error("Firebase Initialization or Auth Error:", error);
+                userIdDisplay.textContent = 'Error';
+                isAuthReady = false;
+            }
+        }
+
+        // --- Event Listeners ---
+        restartButton.addEventListener('click', resetGame);
+        msgRestartButton.addEventListener('click', resetGame);
+
+        // --- Initialization ---
+        window.onload = () => {
+             initializeFirebase();
+             resetGame(); // Start the first game
+        };
+
+    </script>
+</body>
+</html>
+
